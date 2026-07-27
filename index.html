@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>俳句 音節カウント &amp; 生成サポートツール</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+<div class="max-w-2xl mx-auto px-4 py-8">
+  <h1 class="text-2xl font-bold text-center mb-2 text-amber-400">俳句 作句支援ツール</h1>
+  <p class="text-center text-gray-400 text-sm mb-8">5-7-5の音節をリアルタイムでカウント</p>
+
+  <!-- 作句エリア -->
+  <div class="bg-gray-800 rounded-xl p-6 mb-6 space-y-4">
+    <div id="ku-upper" class="ku-block">
+      <div class="flex items-center justify-between mb-1">
+        <label class="text-sm font-semibold text-amber-300" for="upper">上五（5音）</label>
+        <span id="count-upper" class="text-lg font-mono font-bold text-red-400">0/5</span>
+      </div>
+      <textarea id="upper" rows="2" placeholder="例: 古池や" aria-label="上五"
+        class="w-full bg-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none text-lg"></textarea>
+    </div>
+
+    <div id="ku-middle" class="ku-block">
+      <div class="flex items-center justify-between mb-1">
+        <label class="text-sm font-semibold text-amber-300" for="middle">中七（7音）</label>
+        <span id="count-middle" class="text-lg font-mono font-bold text-red-400">0/7</span>
+      </div>
+      <textarea id="middle" rows="2" placeholder="例: 蛙飛び込む" aria-label="中七"
+        class="w-full bg-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none text-lg"></textarea>
+    </div>
+
+    <div id="ku-lower" class="ku-block">
+      <div class="flex items-center justify-between mb-1">
+        <label class="text-sm font-semibold text-amber-300" for="lower">下五（5音）</label>
+        <span id="count-lower" class="text-lg font-mono font-bold text-red-400">0/5</span>
+      </div>
+      <textarea id="lower" rows="2" placeholder="例: 水の音" aria-label="下五"
+        class="w-full bg-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none text-lg"></textarea>
+    </div>
+
+    <!-- 5-7-5 インジケーター -->
+    <div class="flex items-center justify-center gap-3 py-2">
+      <span id="ind-upper" class="px-3 py-1 rounded-full text-sm font-bold bg-red-900 text-red-300">上五 ✗</span>
+      <span id="ind-middle" class="px-3 py-1 rounded-full text-sm font-bold bg-red-900 text-red-300">中七 ✗</span>
+      <span id="ind-lower" class="px-3 py-1 rounded-full text-sm font-bold bg-red-900 text-red-300">下五 ✗</span>
+      <span id="ind-all" class="px-3 py-1 rounded-full text-sm font-bold bg-gray-700 text-gray-400">完成</span>
+    </div>
+
+    <!-- ボタン -->
+    <div class="flex gap-2 flex-wrap">
+      <button id="btn-save" onclick="saveHaiku()"
+        class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 px-4 rounded-lg transition" aria-label="保存">
+        💾 保存
+      </button>
+      <button id="btn-copy" onclick="copyHaiku()"
+        class="flex-1 bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg transition" aria-label="コピー">
+        📋 コピー
+      </button>
+      <button onclick="clearAll()"
+        class="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition" aria-label="クリア">
+        🗑️ クリア
+      </button>
+    </div>
+    <div id="copy-msg" class="text-center text-green-400 text-sm hidden">コピーしました！</div>
+  </div>
+
+  <!-- 季語サジェスト -->
+  <div class="bg-gray-800 rounded-xl p-5 mb-6">
+    <h2 class="text-lg font-bold text-amber-300 mb-3">季語サジェスト</h2>
+    <div class="flex gap-2 mb-3">
+      <button onclick="showKigo('spring')" class="kigo-btn flex-1 bg-green-800 hover:bg-green-700 text-white py-2 rounded-lg font-bold transition" aria-label="春の季語">🌸 春</button>
+      <button onclick="showKigo('summer')" class="kigo-btn flex-1 bg-blue-800 hover:bg-blue-700 text-white py-2 rounded-lg font-bold transition" aria-label="夏の季語">☀️ 夏</button>
+      <button onclick="showKigo('autumn')" class="kigo-btn flex-1 bg-orange-800 hover:bg-orange-700 text-white py-2 rounded-lg font-bold transition" aria-label="秋の季語">🍂 秋</button>
+      <button onclick="showKigo('winter')" class="kigo-btn flex-1 bg-indigo-800 hover:bg-indigo-700 text-white py-2 rounded-lg font-bold transition" aria-label="冬の季語">❄️ 冬</button>
+    </div>
+    <div id="kigo-list" class="hidden">
+      <p id="kigo-season-label" class="text-xs text-gray-400 mb-2"></p>
+      <div id="kigo-words" class="flex flex-wrap gap-2"></div>
+    </div>
+  </div>
+
+  <!-- 保存一覧 -->
+  <div class="bg-gray-800 rounded-xl p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-bold text-amber-300">保存した俳句 <span id="saved-count" class="text-sm text-gray-400">(0件)</span></h2>
+      <button onclick="clearSaved()" class="text-xs text-red-400 hover:text-red-300 transition" aria-label="全て削除">全て削除</button>
+    </div>
+    <div id="saved-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+    <p id="saved-empty" class="text-gray-500 text-sm text-center py-4">保存された俳句はありません</p>
+  </div>
+</div>
+
+<script>
+// ---- 音節カウント ----
+function countMora(text) {
+  // 小文字（拗音・促音）は先行文字と合わせて1音
+  const smallChars = /[ぁぃぅぇぉゃゅょっァィゥェォャュョッ]/;
+  let count = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    // 空白・記号・漢字・カタカナは除外考慮なしで1文字1音（漢字も1音扱い）
+    // ただし小文字は先行文字に統合（加算しない）
+    if (smallChars.test(c)) continue;
+    // ひらがな・カタカナ・漢字・英数字は1音
+    if (/[぀-ヿ一-鿿0-9A-Za-z]/.test(c)) {
+      count++;
+    }
+    // 句読点・記号は無視
+  }
+  return count;
+}
+
+function updateCount(id, countId, indId, target) {
+  const textarea = document.getElementById(id);
+  const countEl = document.getElementById(countId);
+  const indEl = document.getElementById(indId);
+  const val = textarea.value;
+  const mora = countMora(val);
+  countEl.textContent = `${mora}/${target}`;
+  const ok = mora === target;
+  countEl.className = `text-lg font-mono font-bold ${ok ? 'text-green-400' : 'text-red-400'}`;
+  if (ok) {
+    indEl.className = 'px-3 py-1 rounded-full text-sm font-bold bg-green-900 text-green-300';
+    indEl.textContent = indEl.textContent.replace('✗', '✓');
+  } else {
+    indEl.className = 'px-3 py-1 rounded-full text-sm font-bold bg-red-900 text-red-300';
+    indEl.textContent = indEl.textContent.replace('✓', '✗');
+  }
+  updateAll();
+}
+
+function updateAll() {
+  const u = countMora(document.getElementById('upper').value) === 5;
+  const m = countMora(document.getElementById('middle').value) === 7;
+  const l = countMora(document.getElementById('lower').value) === 5;
+  const allEl = document.getElementById('ind-all');
+  if (u && m && l) {
+    allEl.className = 'px-3 py-1 rounded-full text-sm font-bold bg-green-600 text-white';
+    allEl.textContent = '✓ 完成！';
+  } else {
+    allEl.className = 'px-3 py-1 rounded-full text-sm font-bold bg-gray-700 text-gray-400';
+    allEl.textContent = '完成';
+  }
+}
+
+document.getElementById('upper').addEventListener('input', () => updateCount('upper','count-upper','ind-upper',5));
+document.getElementById('middle').addEventListener('input', () => updateCount('middle','count-middle','ind-middle',7));
+document.getElementById('lower').addEventListener('input', () => updateCount('lower','count-lower','ind-lower',5));
+
+// ---- 初期インジケーターラベル ----
+document.getElementById('ind-upper').textContent = '上五 ✗';
+document.getElementById('ind-middle').textContent = '中七 ✗';
+document.getElementById('ind-lower').textContent = '下五 ✗';
+
+// ---- 季語 ----
+const KIGO = {
+  spring: { label: '春の季語', words: ['桜','春風','梅','霞','蝶','鶯','菜の花','春雨','蕨','水温む','陽炎','朧月','花冷え','春暁','山笑う'] },
+  summer: { label: '夏の季語', words: ['蝉','夕立','向日葵','花火','冷水','青葉','蛍','夏草','入道雲','金魚','朝顔','涼風','炎天','蚊帳','白南風'] },
+  autumn: { label: '秋の季語', words: ['紅葉','月','柿','秋風','稲妻','芒','虫の声','露','天高し','秋刀魚','菊','霧','夕焼け','鈴虫','渡り鳥'] },
+  winter: { label: '冬の季語', words: ['雪','霜','冬枯れ','焚き火','寒椿','初氷','北風','冬木立','凍る','みかん','炬燵','落葉','冬至','薄氷','寒鴉'] }
+};
+
+function showKigo(season) {
+  const data = KIGO[season];
+  document.getElementById('kigo-season-label').textContent = data.label;
+  const container = document.getElementById('kigo-words');
+  container.innerHTML = '';
+  data.words.forEach(w => {
+    const btn = document.createElement('button');
+    btn.textContent = w;
+    btn.className = 'bg-gray-700 hover:bg-amber-700 text-white text-sm px-3 py-1 rounded-full transition';
+    btn.onclick = () => insertKigo(w);
+    container.appendChild(btn);
+  });
+  document.getElementById('kigo-list').classList.remove('hidden');
+}
+
+function insertKigo(word) {
+  // フォーカスされているテキストエリアに挿入、なければ上五へ
+  const focused = document.activeElement;
+  const target = ['upper','middle','lower'].includes(focused.id) ? focused : document.getElementById('upper');
+  const pos = target.selectionStart;
+  const val = target.value;
+  target.value = val.slice(0, pos) + word + val.slice(pos);
+  target.dispatchEvent(new Event('input'));
+  target.focus();
+}
+
+// ---- 保存 ----
+function getHaiku() {
+  return {
+    upper: document.getElementById('upper').value.trim(),
+    middle: document.getElementById('middle').value.trim(),
+    lower: document.getElementById('lower').value.trim(),
+    date: new Date().toLocaleDateString('ja-JP')
+  };
+}
+
+function saveHaiku() {
+  const h = getHaiku();
+  if (!h.upper && !h.middle && !h.lower) return;
+  let list = getSaved();
+  list.unshift(h);
+  if (list.length > 50) list = list.slice(0, 50);
+  localStorage.setItem('haiku_saved', JSON.stringify(list));
+  renderSaved();
+}
+
+function getSaved() {
+  try { return JSON.parse(localStorage.getItem('haiku_saved') || '[]'); } catch { return []; }
+}
+
+function renderSaved() {
+  const list = getSaved();
+  const container = document.getElementById('saved-list');
+  const empty = document.getElementById('saved-empty');
+  document.getElementById('saved-count').textContent = `(${list.length}件)`;
+  if (list.length === 0) {
+    container.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  container.innerHTML = list.map((h, i) => `
+    <div class="bg-gray-700 rounded-lg p-3 flex items-start justify-between gap-2">
+      <div>
+        <p class="text-white text-sm leading-relaxed">${escHtml(h.upper)}　${escHtml(h.middle)}　${escHtml(h.lower)}</p>
+        <p class="text-gray-400 text-xs mt-1">${escHtml(h.date)}</p>
+      </div>
+      <div class="flex gap-1 shrink-0">
+        <button onclick="loadHaiku(${i})" class="text-xs bg-gray-600 hover:bg-gray-500 text-white px-2 py-1 rounded" aria-label="読み込む">読込</button>
+        <button onclick="deleteSaved(${i})" class="text-xs bg-red-900 hover:bg-red-800 text-red-300 px-2 py-1 rounded" aria-label="削除">削除</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function loadHaiku(i) {
+  const list = getSaved();
+  const h = list[i];
+  document.getElementById('upper').value = h.upper;
+  document.getElementById('middle').value = h.middle;
+  document.getElementById('lower').value = h.lower;
+  ['upper','middle','lower'].forEach(id => document.getElementById(id).dispatchEvent(new Event('input')));
+}
+
+function deleteSaved(i) {
+  const list = getSaved();
+  list.splice(i, 1);
+  localStorage.setItem('haiku_saved', JSON.stringify(list));
+  renderSaved();
+}
+
+function clearSaved() {
+  if (!confirm('保存した俳句を全て削除しますか？')) return;
+  localStorage.removeItem('haiku_saved');
+  renderSaved();
+}
+
+function clearAll() {
+  ['upper','middle','lower'].forEach(id => {
+    document.getElementById(id).value = '';
+    document.getElementById(id).dispatchEvent(new Event('input'));
+  });
+}
+
+function copyHaiku() {
+  const h = getHaiku();
+  const text = `${h.upper}\n${h.middle}\n${h.lower}`;
+  navigator.clipboard.writeText(text).then(() => {
+    const msg = document.getElementById('copy-msg');
+    msg.classList.remove('hidden');
+    setTimeout(() => msg.classList.add('hidden'), 2000);
+  });
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// 初期描画
+renderSaved();
+</script>
+</body>
+</html>
